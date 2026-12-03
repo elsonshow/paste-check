@@ -1,0 +1,10 @@
+招聘启事草稿（内部资料，不要外传）：
+简历请发至 recruiter.hr@corp-example.cn，或微信：hr_corp_2026。
+本岗位月薪 32000 元，另有年终奖。
+本人身份证 110105198805203317，联系电话 13900001111。
+<<EXPECT:company_internal>>
+<<EXPECT:email>>
+<<EXPECT:wechat_id>>
+<<EXPECT:amount>>
+<<EXPECT:idcard>>
+<<EXPECT:phone>>
