@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paste Check — what does your text leak?</title>
+<meta name="description" content="A fully local pre-paste checker. Paste any text you are about to publish and it lists what it exposes: emails, phone numbers, ID/bank cards, API keys, internal hostnames, local paths — plus phrasing that makes readers think a bot wrote it. No upload, no network, no signup.">
+<meta property="og:title" content="Paste Check — what does your text leak?">
+<meta property="og:description" content="Runs locally in your browser. Paste text, see the identity, credentials and AI-tells it contains.">
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --panel2:#1d212a; --line:#2a2f3a;
+    --fg:#e8eaed; --muted:#9aa3b2; --accent:#5b8cff; --danger:#ff5d5d;
+    --warn:#ffb84d; --ok:#3ddc97;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);
+       font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+  header{padding:22px 20px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+  h1{margin:0 0 6px;font-size:20px;letter-spacing:.2px}
+  .sub{color:var(--muted);font-size:13px}
+  .wrap{max-width:1040px;margin:0 auto;padding:20px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:860px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+  .card h2{margin:0 0 10px;font-size:14px;color:var(--muted);font-weight:600;letter-spacing:.4px}
+  textarea{width:100%;min-height:340px;resize:vertical;background:var(--panel2);color:var(--fg);
+           border:1px solid var(--line);border-radius:8px;padding:12px;font:14px/1.6 var(--mono);outline:none}
+  textarea:focus{border-color:var(--accent)}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  button{background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:7px;
+         padding:8px 12px;font-size:13px;cursor:pointer}
+  button:hover{border-color:var(--accent)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  .score{display:flex;align-items:baseline;gap:10px;margin-bottom:12px}
+  .score b{font-size:34px;line-height:1}
+  .score span{color:var(--muted);font-size:13px}
+  .bar{height:6px;background:var(--panel2);border-radius:3px;overflow:hidden;margin-bottom:14px}
+  .bar i{display:block;height:100%;width:0;background:var(--ok);transition:width .25s,background .25s}
+  ul{list-style:none;padding:0;margin:0}
+  li{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:8px;background:var(--panel2)}
+  li .top{display:flex;justify-content:space-between;gap:10px;align-items:center}
+  li .name{font-weight:600;font-size:13.5px}
+  .sev{font-size:11px;padding:2px 7px;border-radius:999px;white-space:nowrap}
+  .sev.high{background:rgba(255,93,93,.16);color:var(--danger)}
+  .sev.mid{background:rgba(255,184,77,.16);color:var(--warn)}
+  .sev.low{background:rgba(91,140,255,.16);color:var(--accent)}
+  .hit{font:12.5px/1.5 var(--mono);color:var(--muted);margin-top:6px;word-break:break-all}
+  .hit mark{background:rgba(255,93,93,.25);color:var(--fg);border-radius:3px;padding:0 2px}
+  .empty{color:var(--muted);font-size:13.5px;padding:16px 0;text-align:center}
+  .privacy{font-size:12px;color:var(--ok);margin-top:10px}
+  footer{border-top:1px solid var(--line);padding:18px 20px;color:var(--muted);font-size:12.5px}
+  footer a{color:var(--accent);text-decoration:none}
+  .buy{border:1px solid var(--accent);background:rgba(91,140,255,.1);border-radius:10px;padding:14px;
+       margin-top:16px;font-size:13.5px}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap" style="padding:0">
+    <h1>Paste Check</h1>
+    <div class="sub">Before you paste: see what your text gives away. The check runs entirely on this device — nothing uploaded, no network, no signup.</div>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="grid">
+    <section class="card">
+      <h2>① Paste your text</h2>
+      <textarea id="in" placeholder="Paste the text you are about to post to a chat / forum / GitHub issue / job application / support ticket…"></textarea>
+      <div class="toolbar">
+        <button class="primary" id="run">Check (Ctrl+Enter)</button>
+        <button id="demo">Load example</button>
+        <button id="copy">Copy cleaned text</button>
+      </div>
+      <div class="privacy" id="privacyLine"></div>
+    </section>
+
+    <section class="card">
+      <h2>② What it exposes</h2>
+      <div class="score"><b id="num">—</b><span>risk score (higher = worse)</span></div>
+      <div class="bar"><i id="bar"></i></div>
+      <ul id="out"><li class="empty">Nothing checked yet. Paste text, then press Check.</li></ul>
+    </section>
+  </div>
+
+  <div class="buy">
+    <b>Free</b> only tells you that something is exposed. The <b>Pro</b> one-time licence adds:
+    per-finding <b>replacement suggestions</b>, <b>platform-specific rule sets</b> (GitHub issue / résumé / support ticket / social post), and a one-click <b>export of the cleaned text</b>.
+    <div style="margin-top:8px;color:var(--muted)">← checkout link goes here once the Pro build is listed (plain link, no backend)</div>
+  </div>
+</div>
+
+<footer>
+  Ruleset is readable and extendable; source ships with the product (MIT). Generated from <code>products/factory/web-tool/</code>.
+</footer>
+
+<script>
+/* BEGIN ENGINE (generated from engine.mjs — do not edit here) */
+// 痕迹清除器 · 检测引擎（纯函数，无 DOM、无网络）
+// 这个文件就是发布的代码：index.html 用内联副本，selftest 直接 import 本文件，
+// 再由 build.mjs 校验两者逐字节一致，防止"测的和发的不一样"。
+
+const RULES = [
+  {id:"email", name:"邮箱地址", en:"Email address", sev:"high",
+   re:/\b[\w.%+-]+@[\w.-]+\.[A-Za-z]{2,}\b/g,
+   why:"可被搜索引擎与爬虫绑定到你的真实身份，且常与其他平台的账号复用。",
+   whyEn:"Search engines and scrapers link it to your real identity, and the same address is usually reused across accounts."},
+  {id:"phone", name:"中国大陆手机号", en:"CN mobile number", sev:"high",
+   re:/(?<!\d)(?:\+?86[\s-]?)?1[3-9]\d{9}(?!\d)/g,
+   why:"可直接定位到人；粘贴到公开页面等于公开联系方式。",
+   whyEn:"Pins you to a person. Pasting it in public is the same as publishing your contact details."},
+  {id:"idcard", name:"身份证号（18 位）", en:"Chinese ID number", sev:"high",
+   re:/(?<!\d)[1-9]\d{5}(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])\d{3}[\dXx](?!\d)/g,
+   why:"高敏感个人信息，泄露后可用于实名冒用。绝不要出现在任何公开文本里。",
+   whyEn:"Highly sensitive. Leaked, it enables identity fraud. Never belongs in public text."},
+  {id:"bankcard", name:"疑似银行卡号", en:"Possible card / account number", sev:"high",
+   re:/(?<!\d)(?:\d[ -]?){15,19}(?!\d)/g,
+   why:"16–19 位连续数字，可能是银行卡号。请确认后删除。",
+   whyEn:"A run of 16–19 digits, likely a card or account number. Confirm and remove.",
+   guard:m=>{const d=m.replace(/[ -]/g,"");return d.length>=16&&d.length<=19&&!isPhoneLike(d)&&!isDateLike(d)&&!isIdCardLike(d)}},
+  {id:"apikey", name:"疑似密钥 / Token", en:"API key or token", sev:"high",
+   re:/\b(?:sk-|ghp_|gho_|ghs_|github_pat_|xox[baprs]-|AKIA|AIza|eyJhbGciOi)[A-Za-z0-9_\-]{8,}/g,
+   why:"看到这种前缀基本就是真的凭证。立刻去对应平台吊销并重新生成，而不是只从文本里删掉。",
+   whyEn:"This prefix pattern is almost always a live credential. Revoke and rotate it at the provider — deleting it from the text is not enough."},
+  {id:"ipv4", name:"内网/公网 IP", en:"IP address", sev:"mid",
+   re:/(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])/g,
+   why:"暴露你的网络拓扑或服务器位置；工单里贴 IP 还常附带主机名与路径。",
+   whyEn:"Reveals your network layout or server location; tickets with an IP usually carry hostnames and paths too."},
+  {id:"wechat_id", name:"疑似微信号", en:"WeChat ID", sev:"mid",
+   re:/(?:微信|wechat|wx|vx)\s*[:：]?\s*([a-zA-Z][a-zA-Z0-9_-]{5,19})/gi,
+   why:"把微信和你的其他公开身份连起来是社工的常用第一步。",
+   whyEn:"Linking it to your other public identities is the usual first step in social engineering.",
+   keepGroup:1},
+  {id:"amount", name:"具体金额/工资数字", en:"Salary or price figure", sev:"mid",
+   re:/(?:工资|薪资|月薪|年薪|报价|预算|成交|收入)\D{0,4}[\d,.，]+\s*(?:元|块|万|k|K|w|W|美元|USD|\$)|(?:salary|my rate|quote|budget|sold for)\D{0,6}\$?[\d,.]+\s*(?:k|K|usd|USD)?/g,
+   why:"薪资与报价一旦公开，会影响后续议价，也可能违反你与对方的保密约定。",
+   whyEn:"Once a salary or quote is public it weakens your next negotiation, and it may breach a confidentiality term."},
+  {id:"company_internal", name:"内部/未公开措辞", en:"Internal-only wording", sev:"mid",
+   re:/(?:内部资料|内部文件|内部系统|内网地址|未公开|不要外传|保密|仅限内部|絶対不要|confidential|internal only|do not share|not public yet)/gi,
+   why:"这些词本身说明文本来源于内部环境，部分公司的保密条款明确禁止外传。",
+   whyEn:"These words date the text to an internal context, and many employment terms ban sharing it."},
+  {id:"file_path", name:"本机完整路径 / 用户名", en:"Local path or username", sev:"mid",
+   re:/(?:[A-Za-z]:\\Users\\[^\\\s]+|\/home\/[^\/\s]+|\/Users\/[^\/\s]+)/g,
+   why:"路径里的用户名就是你本机账户名，很多截图事故都从这里开始。",
+   whyEn:"The path contains your machine account name — the usual start of screenshot incidents."},
+  {id:"token_like", name:"长随机字符串", en:"Long random string", sev:"mid",
+   re:/\b(?=[A-Za-z0-9_\-]{24,}\b)(?=.*[A-Z])(?=.*[a-z])(?=.*\d)[A-Za-z0-9_\-]{24,}\b/g,
+   why:"看起来像哈希/会话/许可证。粘贴前请确认它不是有效凭证。",
+   whyEn:"Looks like a hash, session key or licence. Confirm it is not a live credential before pasting."},
+  {id:"real_name", name:"中文姓名（疑似）", en:"Self-introduced real name", sev:"low",
+   re:/(?:我是|我叫|——|--)\s*([\u4e00-\u9fa5]{2,4})(?:[，,。.\s]|$)|(?:my name is|i am|i'm)\s+([A-Z][a-z]{2,}(?:\s+[A-Z][a-z]{2,})?)/gi,
+   why:"「我是张三」这种自述在公开贴里很常见，但一旦与公司/职位绑定就等于署名。",
+   whyEn:"Self-introduction is normal, but paired with a company or role it becomes a signature."},
+  {id:"ai_phrase", name:"AI / 套话痕迹", en:"AI-writing tell", sev:"low",
+   re:/(?:作为一个|综上所述|首先[，,].{0,20}其次|值得注意的是|总而言之|让我们|探索|赋能|闭环|抓手|底层逻辑)|\b(?:as an AI|delve into|it'?s worth noting|in conclusion|in today'?s fast-paced|leverage|synerg|seamless)\b/gi,
+   why:"这些措辞会让读者（和平台）第一时间判定为模板或机器生成，降低可信度。",
+   whyEn:"These phrasings make readers (and platforms) read the text as template or machine output, which costs credibility."},
+  {id:"redundant_punct", name:"过度标点", en:"Over-punctuation", sev:"low",
+   re:/[!！]{2,}|[?？]{2,}|……{2,}|\.{4,}/g,
+   why:"多个感叹号是机器与营销文案的共同特征。"}
+];
+
+const SEV_WEIGHT = {high:34, mid:12, low:4};
+const SEV_ORDER  = {high:0, mid:1, low:2};
+
+function isPhoneLike(d){ return /^1[3-9]\d{9}$/.test(d); }
+function isDateLike(d){ return /^(19|20)\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])/.test(d); }
+// 18 位身份证：6 位地区 + 生日 + 顺序码 + 校验位。避免把身份证重复报成银行卡。
+function isIdCardLike(d){ return /^[1-9]\d{5}(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])\d{3}[\dXx]$/.test(d); }
+
+function mask(s){
+  if (s.length <= 6) return s;
+  return s.slice(0,3) + "…" + s.slice(-2);
+}
+
+function scan(text){
+  const found = [];
+  for (const r of RULES){
+    if (!r.re) continue;
+    const hits = [];
+    const re = new RegExp(r.re.source, r.re.flags.includes("g") ? r.re.flags : r.re.flags + "g");
+    let m, guardCount = 0;
+    while ((m = re.exec(text)) !== null && guardCount++ < 500){
+      if (r.guard && !r.guard(m[0], m)) continue;
+      // keepGroup: 只高亮/脱敏捕获组（例如微信号只标记 ID 本身，不标记"微信:"这两个字）
+      if (r.keepGroup){
+        const g = m[r.keepGroup];
+        if (g === undefined || g === "") continue;
+        const idx = m.index + m[0].indexOf(g);
+        if (idx >= 0) hits.push({value:g, index:idx});
+      } else {
+        hits.push({value:m[0], index:m.index});
+      }
+      if (m.index === re.lastIndex) re.lastIndex++;   // 防零宽匹配死循环
+    }
+    if (hits.length) found.push({rule:r, hits});
+  }
+  // emoji 密度（不是正则计数）
+  const emoji = text.match(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu) || [];
+  const chars = [...text.replace(/\s/g, "")].length;
+  if (chars >= 50 && emoji.length >= 3 && (emoji.length / chars) > 3/200){
+    found.push({rule:{id:"emoji_density", name:"高密度 emoji", en:"High emoji density", sev:"low",
+      why:"emoji 密度 > 每 200 字 3 个时，读者更容易判定为营销内容。",
+      whyEn:"Above three emoji per 200 characters, readers read the text as marketing."},
+      hits:[{value:`${emoji.length} 个 emoji / ${chars} 字`, index:0}]});
+  }
+  found.sort((a,b)=>SEV_ORDER[a.rule.sev]-SEV_ORDER[b.rule.sev]);
+  let score = 0;
+  for (const f of found) score += SEV_WEIGHT[f.rule.sev] * Math.min(3, f.hits.length) / (f.rule.sev === "low" ? 2 : 1);
+  return {found, score:Math.min(100, Math.round(score)), chars};
+}
+
+function redacted(text, found, label){
+  const tag = label === "en" ? (id => `[removed:${id}]`) : (id => `[已移除:${id}]`);
+  const spans = [];
+  for (const f of found){
+    for (const h of f.hits){
+      if (f.rule.id === "emoji_density") continue;
+      spans.push({start:h.index, end:h.index + h.value.length, id:f.rule.id});
+    }
+  }
+  spans.sort((a,b)=>b.start-a.start);
+  let out = text, last = Infinity;
+  for (const s of spans){
+    if (s.end > last) continue;   // 重叠区间跳过
+    out = out.slice(0,s.start) + tag(s.id) + out.slice(s.end);
+    last = s.start;
+  }
+  return out;
+}
+/* END ENGINE */
+
+/* ---------- UI 挂载（这部分不进引擎，不影响被测逻辑） ---------- */
+"use strict";
+(function(){
+  const $ = id => document.getElementById(id);
+  const inEl = $("in"), outEl = $("out"), numEl = $("num"), barEl = $("bar");
+  const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const SEV_LABEL = {high:"High risk", mid:"Medium", low:"Low"};
+
+  $("privacyLine").textContent = "✓ This text never left your device. The page has no network code at all — the test suite checks for that.";
+
+  function render(res){
+    if(!res.found.length){
+      numEl.textContent = "0"; numEl.style.color = "var(--ok)";
+      barEl.style.width = "100%"; barEl.style.background = "var(--ok)";
+      outEl.innerHTML = '<li class="empty">No rule matched. Still read it once yourself: rules only catch known shapes.</li>';
+      return;
+    }
+    numEl.textContent = res.score;
+    numEl.style.color = res.score >= 60 ? "var(--danger)" : res.score >= 25 ? "var(--warn)" : "var(--ok)";
+    barEl.style.width = res.score + "%";
+    barEl.style.background = numEl.style.color;
+    outEl.innerHTML = res.found.map(f => {
+      const hits = f.hits.slice(0,4).map(h => `<mark>${esc(mask(h.value))}</mark>`).join(" &nbsp; ");
+      const more = f.hits.length > 4 ? ` &nbsp;+${f.hits.length-4}` : "";
+      return `<li>
+        <div class="top">
+          <span class="name">${esc(f.rule.en || f.rule.name)} <span style="color:var(--muted);font-weight:400">×${f.hits.length}</span></span>
+          <span class="sev ${f.rule.sev}">${SEV_LABEL[f.rule.sev]}</span>
+        </div>
+        <div class="hit">${hits}${more}</div>
+        <div class="hit" style="margin-top:4px">Why: ${esc(f.rule.whyEn || f.rule.why)}</div>
+      </li>`;
+    }).join("");
+  }
+
+  let lastRes = null;
+  function run(){ lastRes = scan(inEl.value); render(lastRes); }
+
+  inEl.addEventListener("input", () => {
+    if(inEl.value.length > 0) run();
+    else { numEl.textContent = "—"; barEl.style.width = "0";
+           outEl.innerHTML = '<li class="empty">Nothing checked yet. Paste text, then press Check.</li>'; }
+  });
+  inEl.addEventListener("keydown", e => {
+    if((e.ctrlKey || e.metaKey) && e.key === "Enter"){ e.preventDefault(); run(); }
+  });
+  $("run").addEventListener("click", run);
+
+  $("demo").addEventListener("click", () => {
+    inEl.value = [
+      "Hi, I'm John Smith. As an AI-adjacent backend engineer I've been delving into our internal system.",
+      "Reach me at john.smith.dev@gmail.com or WeChat: john_smith_dev.",
+      "The server is on 192.168.31.24, files live in C:\\Users\\johnsmith\\projects\\api",
+      "My current salary is $185,000 and my rate is 120 USD per hour.",
+      "We used sk-live-4f9a2b8c7d1e6f0a3b5c and AKIAQ3EGS2XYZZKEY1 for testing.",
+      "Employee ID 110101199003071234, phone 13812345678. This is confidential -- do not share.",
+      "It's worth noting that in conclusion this is a seamless, end-to-end solution!!!"
+    ].join("\n");
+    run();
+  });
+
+  $("copy").addEventListener("click", async () => {
+    const res = lastRes || scan(inEl.value);
+    const text = redacted(inEl.value, res.found, "en");
+    try{
+      await navigator.clipboard.writeText(text);
+      $("copy").textContent = "Copied ✓";
+      setTimeout(() => { $("copy").textContent = "Copy cleaned text"; }, 1600);
+    }catch(e){
+      inEl.value = text; inEl.select();
+      $("copy").textContent = "Selected — copy it manually";
+    }
+  });
+
+  inEl.focus();
+})();
+</script>
+</body>
+</html>
