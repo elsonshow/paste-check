@@ -1,0 +1,5 @@
+Pasting our prod webhook log here so you can see the failure. Endpoint http://10.20.30.40:8080/hooks returns 502.
+Card on file ends 4532015112830366 (last four printed to confirm). The build server lives at C:\Users\jenkins\agents\win01.
+<<EXPECT:ipv4>>
+<<EXPECT:bankcard>>
+<<EXPECT:file_path>>
