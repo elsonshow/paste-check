@@ -1,0 +1,5 @@
+I can't reproduce it but here's my setup: token is ghp_ABCdef1234567890XYZabcdef, running on /Users/ahmed/projects/api.
+<<EXPECT:apikey>>
+<<EXPECT:file_path>>
+Support said to email ops@company-mail.example or open a ticket. Our office number is +1 415 555 0134.
+<<EXPECT:email>>
