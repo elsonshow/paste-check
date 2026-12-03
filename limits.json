@@ -1,0 +1,104 @@
+{
+  "generatedAt": "2026-12-03T06:14:38.691Z",
+  "ruleCount": 14,
+  "rules": [
+    {
+      "id": "email",
+      "label": "Email address",
+      "risk": "high",
+      "matches": "anything shaped like local@domain.tld",
+      "blindSpots": "obfuscated forms (name [at] domain), addresses split across lines"
+    },
+    {
+      "id": "phone",
+      "label": "CN mobile number",
+      "risk": "high",
+      "matches": "11-digit mainland-CN mobile numbers, optional +86",
+      "blindSpots": "international numbers outside +86, numbers with spaces inside"
+    },
+    {
+      "id": "idcard",
+      "label": "Chinese ID number",
+      "risk": "high",
+      "matches": "18-char Chinese ID: 6-digit region + birth date + sequence + check char",
+      "blindSpots": "IDs typed with dashes/spaces, HK/Macau/Taiwan formats, check digit NOT validated"
+    },
+    {
+      "id": "bankcard",
+      "label": "Possible card / account number",
+      "risk": "high",
+      "matches": "16-19 consecutive digits, excluding mobile/date/ID shapes",
+      "blindSpots": "cards with unusual grouping, IBAN, crypto addresses"
+    },
+    {
+      "id": "apikey",
+      "label": "API key or token",
+      "risk": "high",
+      "matches": "known credential prefixes: sk-, ghp_, gho_, ghs_, github_pat_, xox[baprs]-, AKIA, AIza, JWT header",
+      "blindSpots": "credentials with no known prefix (most of them)"
+    },
+    {
+      "id": "ipv4",
+      "label": "IP address",
+      "risk": "mid",
+      "matches": "four dotted decimal groups",
+      "blindSpots": "IPv6 entirely"
+    },
+    {
+      "id": "wechat_id",
+      "label": "WeChat ID",
+      "risk": "mid",
+      "matches": "the token right after 'wechat' / 'wx' / 'vx' / the Chinese word for WeChat",
+      "blindSpots": "IDs written without a keyword, QR codes, anything in an image"
+    },
+    {
+      "id": "amount",
+      "label": "Salary or price figure",
+      "risk": "mid",
+      "matches": "salary, rate, quote, budget or sold-for figures",
+      "blindSpots": "figures without a nearby keyword ('185k' alone)"
+    },
+    {
+      "id": "company_internal",
+      "label": "Internal-only wording",
+      "risk": "mid",
+      "matches": "explicit internal-only wording (confidential, internal only, do not share, ...)",
+      "blindSpots": "internal facts stated without any of those words"
+    },
+    {
+      "id": "file_path",
+      "label": "Local path or username",
+      "risk": "mid",
+      "matches": "Windows C:\\Users\\<name> and Unix /home/<name>, /Users/<name>",
+      "blindSpots": "relative paths, hostnames, docker-style mounts"
+    },
+    {
+      "id": "token_like",
+      "label": "Long random string",
+      "risk": "mid",
+      "matches": "24+ chars mixing upper, lower and digits",
+      "blindSpots": "short secrets, base64 blobs, private keys in a different shape"
+    },
+    {
+      "id": "real_name",
+      "label": "Self-introduced real name",
+      "risk": "low",
+      "matches": "self-introduction / 'my name is' patterns",
+      "blindSpots": "names in prose, signatures, email local-parts"
+    },
+    {
+      "id": "ai_phrase",
+      "label": "AI-writing tell",
+      "risk": "low",
+      "matches": "a fixed list of stock phrasings (delving, it's worth noting, leverage, ...)",
+      "blindSpots": "any phrasing not on the list"
+    },
+    {
+      "id": "redundant_punct",
+      "label": "Over-punctuation",
+      "risk": "low",
+      "matches": "repeated ! ? . or ellipsis runs",
+      "blindSpots": "clean punctuation that is still machine-made"
+    }
+  ]
+}
