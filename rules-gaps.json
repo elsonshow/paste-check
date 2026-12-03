@@ -1,0 +1,12 @@
+{
+  "missed": [],
+  "falsePositives": [],
+  "corpus": {
+    "leaks": 3,
+    "clean": 3
+  },
+  "totals": {
+    "missed": 0,
+    "falsePositives": 0
+  }
+}
