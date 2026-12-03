@@ -1,0 +1,4 @@
+Fixed in #1284. The validation path now returns 422 instead of 400.
+Test added; ran the suite locally on Linux and macOS.
+Thanks for the reproduction steps -- they made this quick to track down.
+Relevant code: internal/apirouter/handlers.go, function parseQueryParams.
