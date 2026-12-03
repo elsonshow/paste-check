@@ -149,10 +149,12 @@ const RULES = [
    re:/\b(?=[A-Za-z0-9_\-]{24,}\b)(?=.*[A-Z])(?=.*[a-z])(?=.*\d)[A-Za-z0-9_\-]{24,}\b/g,
    why:"看起来像哈希/会话/许可证。粘贴前请确认它不是有效凭证。",
    whyEn:"Looks like a hash, session key or licence. Confirm it is not a live credential before pasting."},
-  {id:"real_name", name:"中文姓名（疑似）", en:"Self-introduced real name", sev:"low",
+  {id:"real_name", name:"中文姓名（疑似）", en:"Real name in plain text", sev:"low",
    re:/(?:我是|我叫|——|--)\s*([\u4e00-\u9fa5]{2,4})(?:[，,。.\s]|$)|(?:my name is|i am|i'm)\s+([A-Z][a-z]{2,}(?:\s+[A-Z][a-z]{2,})?)/gi,
    why:"「我是张三」这种自述在公开贴里很常见，但一旦与公司/职位绑定就等于署名。",
-   whyEn:"Self-introduction is normal, but paired with a company or role it becomes a signature."},
+   whyEn:"Self-introduction is normal, but paired with a company or role it becomes a signature.",
+   // 自述本身不算问题：只有当"同一段文本里还有单位/职位线索"时才值得提醒
+   requiresContext:/(?:公司|同事|老板|领导|经理|总监|部门|工号|在职|离职|招聘|面试|所在|团队|职位|岗位|工位|邮箱|公司名|合同|入职|上班)/},
   {id:"ai_phrase", name:"AI / 套话痕迹", en:"AI-writing tell", sev:"low",
    re:/(?:作为一个|综上所述|首先[，,].{0,20}其次|值得注意的是|总而言之|让我们|探索|赋能|闭环|抓手|底层逻辑)|\b(?:as an AI|delve into|it'?s worth noting|in conclusion|in today'?s fast-paced|leverage|synerg|seamless)\b/gi,
    why:"这些措辞会让读者（和平台）第一时间判定为模板或机器生成，降低可信度。",
@@ -179,6 +181,8 @@ function scan(text){
   const found = [];
   for (const r of RULES){
     if (!r.re) continue;
+    // requiresContext: 只有当整段文本里还有上下文线索时才报，避免把"我是老王"当成泄露
+    if (r.requiresContext && !new RegExp(r.requiresContext.source, r.requiresContext.flags).test(text)) continue;
     const hits = [];
     const re = new RegExp(r.re.source, r.re.flags.includes("g") ? r.re.flags : r.re.flags + "g");
     let m, guardCount = 0;
